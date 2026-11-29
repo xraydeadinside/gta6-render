@@ -1,0 +1,66 @@
+name: mux
+on:
+  workflow_dispatch:
+    inputs:
+      assets_tag:
+        default: "movies-assets"
+      out_tag:
+        default: "movies-out"
+      out_name:
+        default: "movies_v1.mp4"
+      chunks:
+        default: "12"
+permissions:
+  contents: read
+env:
+  SRC_REPO: xraydeadinside/gta6-materials
+jobs:
+  mux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: System libs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Download assets and chunks
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        working-directory: remotion
+        run: |
+          mkdir -p dl public chunks
+          gh release download "${{ inputs.assets_tag }}" -R "$SRC_REPO" -D dl -p edl.json -p pack.tar
+          mv dl/edl.json public/ && tar -xf dl/pack.tar -C public && rm dl/pack.tar
+          gh release download "${{ inputs.out_tag }}" -R "$SRC_REPO" -D chunks -p "chunk_*.mp4" --clobber
+          ls -la chunks
+      - name: Audio mix
+        working-directory: remotion
+        run: mkdir -p out && node mix.mjs out/mix.wav
+      - name: Join + mux
+        working-directory: remotion
+        run: |
+          n=${{ inputs.chunks }}
+          for i in $(seq 0 $((n-1))); do echo "file '$PWD/chunks/chunk_$i.mp4'"; done > list.txt
+          ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i list.txt -c copy video.mp4
+          ffmpeg -hide_banner -loglevel error -y -i video.mp4 -i out/mix.wav \
+            -af "loudnorm=I=-14:TP=-1.0:LRA=11" -c:v copy -c:a aac -b:a 320k -ar 48000 -shortest \
+            -movflags +faststart "${{ inputs.out_name }}"
+          ffprobe -v error -show_entries format=duration,size -of compact "${{ inputs.out_name }}"
+      - name: QA sheets
+        working-directory: remotion
+        run: |
+          V="${{ inputs.out_name }}"; mkdir qa
+          ffmpeg -hide_banner -loglevel error -i "$V" -vf "fps=1/4,scale=320:-1,drawtext=text='%{pts\:hms}':x=4:y=4:fontsize=18:fontcolor=yellow:box=1:boxcolor=black@0.6,tile=6x5" -q:v 4 qa/sheet_%02d.jpg
+          ffmpeg -hide_banner -i "$V" -vn -af ebur128 -f null - 2>&1 | grep -A6 Summary > qa/stats.txt || true
+          ffmpeg -hide_banner -i "$V" -vf "freezedetect=n=0.003:d=1.5,blackdetect=d=0.3" -an -f null - 2>&1 | grep -E "freeze_duration|black_start" >> qa/stats.txt || true
+          cd qa && for f in *; do mv "$f" "qa__$f"; done
+      - name: Upload result (private)
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        working-directory: remotion
+        run: |
+          gh release upload "${{ inputs.out_tag }}" "${{ inputs.out_name }}" qa/qa__* -R "$SRC_REPO" --clobber

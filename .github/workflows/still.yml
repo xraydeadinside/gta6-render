@@ -1,0 +1,56 @@
+name: still
+on:
+  workflow_dispatch:
+    inputs:
+      assets_tag:
+        default: "movies-assets"
+      out_tag:
+        default: "movies-out"
+      frames:
+        description: "Comma separated frame numbers"
+        default: "60,600"
+permissions:
+  contents: read
+env:
+  SRC_REPO: xraydeadinside/gta6-materials
+jobs:
+  still:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: System libs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Assets + clips
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        working-directory: remotion
+        run: |
+          mkdir -p public/clips dl
+          gh release download "${{ inputs.assets_tag }}" -R "$SRC_REPO" -D dl -p edl.json -p pack.tar
+          mv dl/edl.json public/ && tar -xf dl/pack.tar -C public && rm dl/pack.tar
+          : > need.txt
+          for f in $(echo "${{ inputs.frames }}" | tr ',' ' '); do node need.mjs $f $f >> need.txt; done
+          sort -u need.txt -o need.txt; cat need.txt
+          args=(); while read n; do args+=(-p "clip__$n"); done < need.txt
+          [ ${#args[@]} -gt 0 ] && gh release download "${{ inputs.assets_tag }}" -R "$SRC_REPO" -D dl --skip-existing "${args[@]}" || true
+          for f in dl/clip__*; do [ -e "$f" ] || continue; b=$(basename "$f"); mv "$f" "public/clips/${b#clip__}"; done
+          for f in $(echo "${{ inputs.frames }}" | tr ',' ' '); do PREP_KEEP=1 node prep.mjs $f $f >/dev/null; done || true
+      - name: Install
+        working-directory: remotion
+        run: npm install --no-audit --no-fund
+      - name: Stills
+        working-directory: remotion
+        run: |
+          mkdir -p out
+          for f in $(echo "${{ inputs.frames }}" | tr ',' ' '); do npx remotion still src/index.ts Main "out/still__$f.png" --frame=$f; done
+      - name: Upload (private)
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        working-directory: remotion
+        run: |
+          gh release view "${{ inputs.out_tag }}" -R "$SRC_REPO" >/dev/null 2>&1 || gh release create "${{ inputs.out_tag }}" -R "$SRC_REPO" --title "${{ inputs.out_tag }}" --notes out || true
+          gh release upload "${{ inputs.out_tag }}" out/still__*.png -R "$SRC_REPO" --clobber

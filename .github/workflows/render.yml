@@ -1,0 +1,84 @@
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      assets_tag:
+        description: "Private release with edl.json, pack.tar and clip__* files"
+        default: "movies-assets"
+      out_tag:
+        description: "Private release for chunks and the final video"
+        default: "movies-out"
+      chunks:
+        description: "Number of chunks (must match the matrix)"
+        default: "12"
+permissions:
+  contents: read
+env:
+  SRC_REPO: xraydeadinside/gta6-materials
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: System libs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Download assets
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        working-directory: remotion
+        run: |
+          mkdir -p public/clips dl
+          gh release download "${{ inputs.assets_tag }}" -R "$SRC_REPO" -D dl -p edl.json -p pack.tar
+          mv dl/edl.json public/ && tar -xf dl/pack.tar -C public && rm dl/pack.tar
+          test -f public/Anton-Regular.ttf || { echo "FONT MISSING"; exit 1; }
+      - name: Frame range
+        id: range
+        working-directory: remotion
+        run: |
+          node -e '
+            const e=require("./public/edl.json"); const total=Math.ceil(e.duration*e.fps);
+            const n=Number(process.argv[1]), i=Number(process.argv[2]);
+            const a=Math.floor(total*i/n), b=Math.floor(total*(i+1)/n)-1;
+            console.log("from="+a); console.log("to="+b);' "${{ inputs.chunks }}" "${{ matrix.chunk }}" >> "$GITHUB_OUTPUT"
+      - name: Download clips for this chunk
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        working-directory: remotion
+        run: |
+          node need.mjs ${{ steps.range.outputs.from }} ${{ steps.range.outputs.to }} > need.txt
+          wc -l need.txt
+          args=(); while read n; do args+=(-p "clip__$n"); done < need.txt
+          for i in 1 2 3 4 5; do gh release download "${{ inputs.assets_tag }}" -R "$SRC_REPO" -D dl --skip-existing "${args[@]}" && break; sleep $((i*30)); done
+          for f in dl/clip__*; do b=$(basename "$f"); mv "$f" "public/clips/${b#clip__}"; done
+          ls public/clips | wc -l
+      - name: Prep clips
+        working-directory: remotion
+        run: node prep.mjs ${{ steps.range.outputs.from }} ${{ steps.range.outputs.to }}
+      - name: Install Remotion
+        working-directory: remotion
+        run: npm install --no-audit --no-fund
+      - name: Render chunk
+        working-directory: remotion
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Main "out/chunk_${{ matrix.chunk }}.mp4" \
+            --frames=${{ steps.range.outputs.from }}-${{ steps.range.outputs.to }} \
+            --muted --codec=h264 --crf=17 --concurrency=2 --x264-preset=veryfast \
+            --offthreadvideo-cache-size-in-bytes=1500000000
+      - name: Upload chunk (private)
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        working-directory: remotion
+        run: |
+          gh release view "${{ inputs.out_tag }}" -R "$SRC_REPO" >/dev/null 2>&1 || gh release create "${{ inputs.out_tag }}" -R "$SRC_REPO" --title "${{ inputs.out_tag }}" --notes "rendered output" || true
+          for i in 1 2 3 4 5; do gh release upload "${{ inputs.out_tag }}" "out/chunk_${{ matrix.chunk }}.mp4" -R "$SRC_REPO" --clobber && break; sleep $((i*20)); done
