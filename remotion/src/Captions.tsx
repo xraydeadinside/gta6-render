@@ -12,8 +12,14 @@ export const Captions: React.FC<{ words: Word[] }> = ({ words }) => {
   const t = frame / fps;
   const idx = words.findIndex((w) => t >= w.start && t < w.end + 0.35);
   if (idx < 0) return null;
-  const g0 = Math.floor(idx / GROUP) * GROUP;
-  const group = words.slice(g0, g0 + GROUP);
+  // groups of up to GROUP words that never span a pause — words from the previous line never reappear with the next one
+  let g0 = 0;
+  for (let i = 1, n = 1; i <= idx; i++) {
+    if (n >= GROUP || words[i].start - words[i - 1].end > 0.6) { g0 = i; n = 1; } else n++;
+  }
+  let g1 = g0 + 1;
+  while (g1 < words.length && g1 - g0 < GROUP && words[g1].start - words[g1 - 1].end <= 0.6) g1++;
+  const group = words.slice(g0, g1);
   const groupEnd = group[group.length - 1].end;
   if (t > groupEnd + 0.35) return null;
 

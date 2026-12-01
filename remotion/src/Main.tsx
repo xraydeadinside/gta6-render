@@ -25,7 +25,7 @@ new FontFace("Anton", `url('${staticFile("Anton-Regular.ttf")}')`).load()
   .catch((e) => cancelRender(new Error("Anton font failed to load: " + e)));
 
 const ShotView: React.FC<{ shot: Shot }> = ({ shot }) => {
-  if (shot.panel) return <FilmPanel file={shot.file} from={shot.from ?? 0} dur={shot.dur} label={typeof shot.panel === "string" ? shot.panel : undefined} crop={shot.crop} ox={shot.ox} oy={shot.oy} />;
+  if (shot.panel) return <FilmPanel file={shot.file} from={shot.from ?? 0} dur={shot.dur} label={typeof shot.panel === "string" ? shot.panel : undefined} crop={shot.crop} ox={shot.ox} oy={shot.oy} vert={shot.vert} />;
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const len = Math.max(1, Math.round(shot.dur * fps));

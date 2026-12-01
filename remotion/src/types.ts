@@ -13,6 +13,7 @@ export type Shot = {
   ox?: number; // crop anchor 0..1 (transform-origin x)
   oy?: number;
   gray?: boolean; // black & white ("gone forever")
+  vert?: boolean; // vertical movie/meme clip shown as a 9:16 frame
   panel?: string | boolean; // movie cutaway framed as a projected reel (string = label)
 };
 

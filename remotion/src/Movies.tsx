@@ -27,7 +27,7 @@ const Stripes: React.FC<{ h: number }> = ({ h }) => (
   </div>
 );
 
-export const Clapper: React.FC<{ num: number; title: string; movie: string; dur: number }> = ({ num, title, movie, dur }) => {
+export const Clapper: React.FC<{ num: number; title: string; movie: string; dur: number; kicker?: string; total?: number; tag?: string }> = ({ num, title, movie, dur, kicker = "easter egg", total = 8, tag = "scene" }) => {
   const { frame, fps, out } = useIO(dur);
   const slam = spring({ frame, fps, config: { damping: 9, stiffness: 220 } });
   const armRot = interpolate(frame, [0, 7, 10], [-28, -28, 0], { extrapolateRight: "clamp" });
@@ -42,12 +42,12 @@ export const Clapper: React.FC<{ num: number; title: string; movie: string; dur:
         <div style={{ background: "#141414", border: "6px solid #f4f4f4", padding: "18px 34px 26px" }}>
           <Stripes h={34} />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 18 }}>
-            <div style={{ ...font, color: "#f4f4f4", fontSize: 40, letterSpacing: 6 }}>easter egg</div>
-            <div style={{ ...font, color: YELLOW, fontSize: 64 }}>#{num} / 8</div>
+            <div style={{ ...font, color: "#f4f4f4", fontSize: 40, letterSpacing: 6 }}>{kicker}</div>
+            <div style={{ ...font, color: YELLOW, fontSize: 64 }}>#{num} / {total}</div>
           </div>
           <div style={{ ...font, color: "#fff", fontSize: 118, lineHeight: 1.0, marginTop: 6, textShadow: "0 6px 0 #000" }}>{title}</div>
           <div style={{ display: "flex", gap: 18, marginTop: 14, alignItems: "center" }}>
-            <div style={{ ...font, background: RED, color: "#fff", fontSize: 30, padding: "4px 14px", letterSpacing: 3 }}>scene</div>
+            <div style={{ ...font, background: RED, color: "#fff", fontSize: 30, padding: "4px 14px", letterSpacing: 3 }}>{tag}</div>
             <div style={{ ...font, color: "#cfcfcf", fontSize: 36, letterSpacing: 2 }}>{movie}</div>
           </div>
         </div>
@@ -106,7 +106,7 @@ export const Keyed: React.FC<{ file: string; dur: number; x: number; y: number; 
 };
 
 // full cutaway: the movie clip framed like a projected reel over a blurred copy of itself
-export const FilmPanel: React.FC<{ file: string; from: number; dur: number; label?: string; crop?: number; ox?: number; oy?: number }> = ({ file, from, dur, label, crop = 1, ox = 0.5, oy = 0.5 }) => {
+export const FilmPanel: React.FC<{ file: string; from: number; dur: number; label?: string; crop?: number; ox?: number; oy?: number; vert?: boolean }> = ({ file, from, dur, label, crop = 1, ox = 0.5, oy = 0.5, vert = false }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const len = Math.round(dur * fps);
@@ -119,11 +119,11 @@ export const FilmPanel: React.FC<{ file: string; from: number; dur: number; labe
   return (
     <AbsoluteFill style={{ background: "#000" }}>
       <AbsoluteFill style={{ filter: "blur(28px) brightness(0.45) saturate(1.2)", transform: "scale(1.15)" }}>{vid({})}</AbsoluteFill>
-      <div style={{ position: "absolute", left: 210, top: 120, width: 1500, height: 844, transform: `scale(${interpolate(inS, [0, 1], [0.9, 1])})`, boxShadow: "0 0 0 10px #f2ead8, 0 40px 120px rgba(0,0,0,0.8)", overflow: "hidden", filter: `brightness(${flick})` }}>
+      <div style={{ position: "absolute", left: vert ? 723 : 210, top: 120, width: vert ? 474 : 1500, height: 844, transform: `scale(${interpolate(inS, [0, 1], [0.9, 1])})`, boxShadow: "0 0 0 10px #f2ead8, 0 40px 120px rgba(0,0,0,0.8)", overflow: "hidden", filter: `brightness(${flick})` }}>
         {vid({})}
         <div style={{ position: "absolute", inset: 0, boxShadow: "inset 0 0 140px rgba(0,0,0,0.65)" }} />
       </div>
-      {label ? <div style={{ position: "absolute", left: 250, top: 70, ...font, fontSize: 44, color: "#111", background: "#f2ead8", padding: "2px 18px", transform: "rotate(-2deg)" }}>{label}</div> : null}
+      {label ? <div style={{ position: "absolute", left: vert ? 700 : 250, top: 70, ...font, fontSize: 44, color: "#111", background: "#f2ead8", padding: "2px 18px", transform: "rotate(-2deg)" }}>{label}</div> : null}
       {/* static burst on the cut in and out */}
       <AbsoluteFill style={{ opacity: frame < 5 || frame > len - 5 ? 0.55 : 0, backgroundImage: "repeating-linear-gradient(0deg, #fff 0 2px, #000 2px 4px)", mixBlendMode: "screen" }} />
     </AbsoluteFill>
