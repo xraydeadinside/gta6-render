@@ -23,7 +23,8 @@ const add = (pcm, at, gain) => {
 };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-if (edl.voice) add(decode(edl.voice), 0, () => 1);
+// edl.voiceFrom: start offset inside the narration track (used when rendering a Short cut from a long video)
+if (edl.voice) add(decode(edl.voice, edl.voiceFrom || 0, edl.voiceFrom ? edl.duration : 0), 0, () => 1);
 
 for (const m of edl.music) {
   const pcm = decode(m.file, m.from ?? 0, m.dur);
