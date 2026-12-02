@@ -1,4 +1,5 @@
 // Cloud pre-pass: exact re-encode (60 fps, ≤1440p, no audio) of the clips needed for a frame range.
+// edl.clipFx[file] (optional) adds a per-clip ffmpeg filter, e.g. a gamma lift for night footage.
 // Shots and video overlays both count; transparent .webm memes are kept as they are.
 // Usage: node prep.mjs <fromFrame> <toFrame>
 import fs from "node:fs";
@@ -21,7 +22,7 @@ for (const f of need) {
   if (f.endsWith(".webm")) continue;
   const tmp = src.replace(/\.mp4$/, ".prep.mp4");
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-an",
-    "-vf", "fps=60,scale=-2:'min(ih,1440)':flags=lanczos,format=yuv420p",
+    "-vf", `fps=60,scale=-2:'min(ih,1440)':flags=lanczos,${(edl.clipFx && edl.clipFx[f]) ? edl.clipFx[f] + "," : ""}format=yuv420p`,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-g", "30", "-movflags", "+faststart", tmp]);
   fs.renameSync(tmp, src);
 }

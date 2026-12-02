@@ -27,7 +27,22 @@ const Stripes: React.FC<{ h: number }> = ({ h }) => (
   </div>
 );
 
-export const Clapper: React.FC<{ num: number; title: string; movie: string; dur: number; kicker?: string; total?: number; tag?: string }> = ({ num, title, movie, dur, kicker = "easter egg", total = 8, tag = "scene" }) => {
+// simple section title: no plate, no darkening — just big outlined text popping over the footage
+const SimpleCard: React.FC<{ num: number; title: string; dur: number; kicker: string; total: number }> = ({ num, title, dur, kicker, total }) => {
+  const { frame, fps, out } = useIO(dur);
+  const pop = spring({ frame, fps, config: { damping: 11, stiffness: 200 } });
+  const pop2 = spring({ frame: frame - 4, fps, config: { damping: 12, stiffness: 180 } });
+  const stroke = { WebkitTextStroke: "10px #0b0b0b", paintOrder: "stroke fill" as const, textShadow: "0 8px 18px rgba(0,0,0,0.55)" };
+  return (
+    <AbsoluteFill style={{ opacity: out, justifyContent: "center", alignItems: "center", flexDirection: "column", paddingBottom: 120 }}>
+      <div style={{ ...font, ...stroke, color: YELLOW, fontSize: 150, lineHeight: 1, transform: `scale(${interpolate(pop, [0, 1], [0.5, 1])})` }}>{kicker} {num}<span style={{ fontSize: 80, color: "#fff" }}> / {total}</span></div>
+      <div style={{ ...font, ...stroke, color: "#fff", fontSize: 96, lineHeight: 1.05, marginTop: 10, transform: `translateY(${interpolate(pop2, [0, 1], [40, 0])}px)`, opacity: Math.min(1, Math.max(0, pop2)) }}>{title}</div>
+    </AbsoluteFill>
+  );
+};
+
+export const Clapper: React.FC<{ num: number; title: string; movie: string; dur: number; kicker?: string; total?: number; tag?: string; simple?: boolean }> = ({ num, title, movie, dur, kicker = "easter egg", total = 8, tag = "scene", simple = false }) => {
+  if (simple) return <SimpleCard num={num} title={title} dur={dur} kicker={kicker} total={total} />;
   const { frame, fps, out } = useIO(dur);
   const slam = spring({ frame, fps, config: { damping: 9, stiffness: 220 } });
   const armRot = interpolate(frame, [0, 7, 10], [-28, -28, 0], { extrapolateRight: "clamp" });
