@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Word } from "./types";
 
 // Word-by-word captions, Vexies style: bold caps, white with dark outline,
@@ -29,8 +29,9 @@ export const Captions: React.FC<{ words: Word[] }> = ({ words }) => {
         {group.map((w, i) => {
           const shown = t >= w.start;
           const active = t >= w.start && t < w.end;
-          const pop = spring({ frame: frame - Math.round(w.start * fps), fps, config: { damping: 12, stiffness: 220 } });
-          const scale = shown ? interpolate(pop, [0, 1], [0.6, active ? 1.08 : 1]) : 0.6;
+          // word entry: blur 6->0 and opacity 0->1 over 4 frames, no scale pop (pro-motion-video)
+          const k = interpolate(frame - Math.round(w.start * fps), [0, 4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+          const scale = active ? 1.04 : 1;
           return (
             <span
               key={g0 + i}
@@ -40,7 +41,8 @@ export const Captions: React.FC<{ words: Word[] }> = ({ words }) => {
                 letterSpacing: 1,
                 textTransform: "uppercase",
                 color: w.color ?? "#FFFFFF",
-                opacity: shown ? 1 : 0,
+                opacity: shown ? k : 0,
+                filter: shown && k < 1 ? `blur(${6 * (1 - k)}px)` : undefined,
                 transform: `scale(${scale})`,
                 display: "inline-block",
                 WebkitTextStroke: "6px #0b0b0b",

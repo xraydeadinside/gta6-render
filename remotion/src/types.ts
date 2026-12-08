@@ -15,6 +15,9 @@ export type Shot = {
   gray?: boolean; // black & white ("gone forever")
   vert?: boolean; // vertical movie/meme clip shown as a 9:16 frame
   panel?: string | boolean; // movie cutaway framed as a projected reel (string = label)
+  seamIn?: "curve" | "zoom" | "arrive"; // entry through a seam (pro-motion-video): cut-the-curve LEFT, zoom-through (Z fwd), arrival (Z back)
+  seamOut?: "curve" | "zoom" | "arrive";
+  vband?: boolean; // vertical upload with a 16:9 game frame in the middle band (cover-crop to the band)
 };
 
 export type Word = { text: string; start: number; end: number; color?: string };
@@ -41,7 +44,10 @@ export type Overlay =
   | { type: "meter"; start: number; dur: number }
   | { type: "clapper"; start: number; dur: number; num: number; title: string; movie: string }
   | { type: "match"; start: number; dur: number; file: string; from: number; label: string; crop?: number; ox?: number; oy?: number; side?: "left" | "right" }
-  | { type: "keyed"; start: number; dur: number; file: string; x: number; y: number; w: number; from?: number };
+  | { type: "keyed"; start: number; dur: number; file: string; x: number; y: number; w: number; from?: number }
+  | { type: "choice"; start: number; dur: number; options: string[]; pick: number; clickAt: number }
+  | { type: "verdict"; start: number; dur: number; text: string; color: string; good: number; bad: number; prevGood: number; prevBad: number; final?: boolean }
+  | { type: "chapter"; start: number; dur: number; num: number; total: number; title: string };
 
 export type Sfx = { file: string; start: number; volume: number };
 

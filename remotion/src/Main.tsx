@@ -1,6 +1,7 @@
 import React from "react";
 import {
   AbsoluteFill,
+  Easing,
   cancelRender,
   continueRender,
   delayRender,
@@ -24,6 +25,22 @@ new FontFace("Anton", `url('${staticFile("Anton-Regular.ttf")}')`).load()
   .then((f) => { document.fonts.add(f); continueRender(fontHandle); })
   .catch((e) => cancelRender(new Error("Anton font failed to load: " + e)));
 
+
+// Seam maths. curve: partial travel along the current (LEFT) with blur, mirrored power4 in/out;
+// zoom: zoom-through (scale grows on both sides of the cut = Z forward); arrive: inverse zoom (scale shrinks on both sides = Z back).
+const IN5 = Easing.in(Easing.poly(5)), OUT5 = Easing.out(Easing.poly(5)), IN4 = Easing.in(Easing.poly(4)), EXPO = Easing.out(Easing.exp);
+const cl = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+const shotSeam = (frame: number, len: number, fps: number, sIn?: string, sOut?: string) => {
+  let x = 0, scale = 1, blur = 0, opacity = 1;
+  if (sIn === "curve") { const f = Math.round(0.33 * fps); const p = interpolate(frame, [0, f], [1, 0], { ...cl, easing: OUT5 }); x += 110 * p; scale = Math.max(scale, 1 + 0.13 * p); blur = Math.max(blur, 12 * p); }
+  if (sIn === "zoom") { const f = Math.round(0.5 * fps); const q = interpolate(frame, [0, f], [0, 1], { ...cl, easing: EXPO }); scale *= 1 + 0.06 * q; blur = Math.max(blur, 18 * (1 - q)); opacity = Math.min(opacity, 0.15 + 0.85 * q); }
+  if (sIn === "arrive") { const f = Math.round(0.6 * fps); const q = interpolate(frame, [0, f], [0, 1], { ...cl, easing: EXPO }); scale *= 1.25 - 0.25 * q; blur = Math.max(blur, 14 * (1 - q)); }
+  if (sOut === "curve") { const f = Math.round(0.33 * fps); const p = interpolate(frame, [len - f, len], [0, 1], { ...cl, easing: IN5 }); x -= 110 * p; scale = Math.max(scale, 1 + 0.13 * p); blur = Math.max(blur, 12 * p); }
+  if (sOut === "zoom") { const f = Math.round(0.2 * fps); const p = interpolate(frame, [len - f, len], [0, 1], { ...cl, easing: IN4 }); scale *= 1 + 0.2 * p; blur = Math.max(blur, 18 * p); opacity = Math.min(opacity, interpolate(frame, [len - f, len], [1, 0.15], cl)); }
+  if (sOut === "arrive") { const f = Math.round(0.2 * fps); const p = interpolate(frame, [len - f, len], [0, 1], { ...cl, easing: IN4 }); scale *= 1 - 0.08 * p; blur = Math.max(blur, 14 * p); }
+  return { x, scale, blur, opacity };
+};
+
 const ShotView: React.FC<{ shot: Shot }> = ({ shot }) => {
   if (shot.panel) return <FilmPanel file={shot.file} from={shot.from ?? 0} dur={shot.dur} label={typeof shot.panel === "string" ? shot.panel : undefined} crop={shot.crop} ox={shot.ox} oy={shot.oy} vert={shot.vert} />;
   const frame = useCurrentFrame();
@@ -34,15 +51,21 @@ const ShotView: React.FC<{ shot: Shot }> = ({ shot }) => {
   const scale = interpolate(frame, [0, len], [z0, z1], { extrapolateRight: "clamp" }) * crop;
   const filter = shot.gray ? `grayscale(1) brightness(${shot.bright ?? 1.0}) contrast(1.15)` : `brightness(${shot.bright ?? 1.08}) saturate(${shot.sat ?? 1.25}) contrast(${shot.contrast ?? 1.06})`;
   const origin = `${(shot.ox ?? 0.5) * 100}% ${(shot.oy ?? 0.5) * 100}%`;
+  // seams (pro-motion-video): the footage itself carries the cut
+  const seam = shotSeam(frame, len, fps, shot.seamIn, shot.seamOut);
   return (
     <AbsoluteFill style={{ overflow: "hidden", backgroundColor: "black" }}>
-      <OffthreadVideo
-        src={staticFile(shot.file)}
-        muted
-        startFrom={Math.round((shot.from ?? 0) * fps)}
-        playbackRate={shot.rate ?? 1}
-        style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${scale})`, transformOrigin: origin, filter }}
-      />
+      <AbsoluteFill style={{ opacity: seam.opacity }}>
+        <AbsoluteFill style={{ translate: `${seam.x}px 0px`, scale: String(seam.scale), filter: seam.blur > 0.05 ? `blur(${seam.blur}px)` : undefined }}>
+          <OffthreadVideo
+            src={staticFile(shot.file)}
+            muted
+            startFrom={Math.round((shot.from ?? 0) * fps)}
+            playbackRate={shot.rate ?? 1}
+            style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${scale})`, transformOrigin: origin, filter }}
+          />
+        </AbsoluteFill>
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };

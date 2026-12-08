@@ -3,6 +3,7 @@ import { AbsoluteFill, Img, interpolate, Sequence, spring, staticFile, useCurren
 import type { Overlay } from "./types";
 import { Checklist, Deadline, Meter, Phone, Polaroid, Tracker } from "./Missables";
 import { Clapper, Match, Keyed } from "./Movies";
+import { Choice, Verdict, Chapter } from "./Animals";
 
 const PINK = "#FF3EA5";
 const CYAN = "#22E4FF";
@@ -226,6 +227,9 @@ const render = (o: Overlay) => {
     case "clapper": return <Clapper {...o} />;
     case "match": return <Match {...o} />;
     case "keyed": return <Keyed {...o} />;
+    case "choice": return <Choice {...o} />;
+    case "verdict": return <Verdict {...o} />;
+    case "chapter": return <Chapter {...o} />;
   }
 };
 
