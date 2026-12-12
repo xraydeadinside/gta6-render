@@ -126,6 +126,8 @@ const ShotView: React.FC<{ s: FShot; i: number; next?: FShot }> = ({ s, i, next 
     if (seam < 1920) clip = `inset(0 ${1920 - seam}px 0 0)`;
     z = 1;
   }
+  // a sideways move must never open a black edge: grow just enough to cover it (the motion blur hides the zoom)
+  const cover = 1 + Math.abs(x) / 960;
   const crop = s.crop ?? 1;
   const [p0, p1] = s.push ?? [1, 1];
   const push = lerp(p0, p1, clamp01(u / Math.max(0.1, s.dur)));
@@ -137,7 +139,7 @@ const ShotView: React.FC<{ s: FShot; i: number; next?: FShot }> = ({ s, i, next 
       <svg width="0" height="0" style={{ position: "absolute" }}>
         <filter id={fid} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation={`${hblur.toFixed(2)} 0`} edgeMode="duplicate" /></filter>
       </svg>
-      <AbsoluteFill style={{ transform: `translateX(${x.toFixed(2)}px) scale(${(scale * lensScale).toFixed(4)})`, transformOrigin: `${originX}px ${originY}px`, filter: filters || undefined }}>
+      <AbsoluteFill style={{ transform: `translateX(${x.toFixed(2)}px) scale(${(scale * lensScale * cover).toFixed(4)})`, transformOrigin: `${originX}px ${originY}px`, filter: filters || undefined }}>
         <OffthreadVideo
           src={staticFile(s.file)}
           muted

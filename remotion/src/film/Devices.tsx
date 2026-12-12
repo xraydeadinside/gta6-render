@@ -266,7 +266,7 @@ const Board: React.FC<{ u: number; D: number; d: Extract<Device, { type: "board"
   const { fps } = useVideoConfig();
   const P = d.prints, a = P[0], e = P[d.endPrint];
   const cxS: [number, number, string, number][] = [], cyS: [number, number, string, number][] = [], sS: [number, number, string, number][] = [[0.04, 0.7, "power3.inOut", 0.84]], rS: [number, number, string, number][] = [[0.04, 0.7, "power3.inOut", -1]];
-  for (const v of d.visits) { const p = P[v.i]; cxS.push([v.at, 0.9, "power3.inOut", p.x]); cyS.push([v.at, 0.9, "power3.inOut", p.y + 70]); sS.push([v.at, 0.9, "power3.inOut", v.s ?? 1.25]); rS.push([v.at, 0.9, "power3.inOut", p.r * 0.5]); }
+  for (const v of d.visits) { const p = P[v.i]; cxS.push([v.at, 0.9, "power3.inOut", p.x]); cyS.push([v.at, 0.9, "power3.inOut", p.y + 74]); sS.push([v.at, 0.9, "power3.inOut", v.s ?? 1.45]); rS.push([v.at, 0.9, "power3.inOut", p.r * 0.5]); }
   cxS.push([D - 1.62, 0.9, "power3.inOut", e.x]); cyS.push([D - 1.62, 0.9, "power3.inOut", e.y]); sS.push([D - 1.62, 0.9, "power3.inOut", 0.9]);
   sS.push([D - 0.72, 0.72, "power3.inOut", 3]); rS.push([D - 0.72, 0.72, "power3.inOut", e.r]);
   const cx = tw(u, a.x, cxS), cy = tw(u, a.y, cyS), s = tw(u, 3, sS), rot = tw(u, a.r, rS);
@@ -278,7 +278,9 @@ const Board: React.FC<{ u: number; D: number; d: Extract<Device, { type: "board"
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#000" }}>
       <div style={{ position: "absolute", left: 0, top: 0, width: 5000, height: 2600, transformOrigin: "0 0", transform: `translate(960px,540px) rotate(${(-rot).toFixed(3)}deg) scale(${s.toFixed(4)}) translate(${-cx}px,${-cy}px)`,
-        background: `radial-gradient(ellipse 55% 65% at 42% 38%, rgba(255,255,255,.65), rgba(255,255,255,0) 72%), radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 45%, rgba(0,0,0,.14) 100%), url(${wallTex()}), #E6E3DC` }}>
+        }}>
+        <div style={{ position: "absolute", left: -3000, top: -3000, width: 11000, height: 8600, background: `url(${wallTex()}), #DEDBD3` }} />
+        <div style={{ position: "absolute", left: 0, top: 0, width: 5000, height: 2600, background: "radial-gradient(ellipse 55% 65% at 42% 38%, rgba(255,255,255,.65), rgba(255,255,255,0) 72%)" }} />
         <svg width={5000} height={2600} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
           <defs><filter id="ths" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="3" /></filter></defs>
           <g transform="translate(7 11)" filter="url(#ths)" fill="none" stroke="rgba(0,0,0,.2)" strokeWidth={5}>{links.map((l, i) => <path key={i} d={path(l)} />)}</g>
