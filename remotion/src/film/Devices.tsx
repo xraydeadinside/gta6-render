@@ -187,10 +187,10 @@ const SubCard: React.FC<{ u: number; ch: FilmEdl["channel"] }> = ({ u, ch }) => 
               {ch.handle} ·{" "}
               <span style={{ display: "inline-block", height: "1.3em", overflow: "hidden", verticalAlign: "top" }}>
                 <span style={{ display: "block", transform: `translateY(${roll}%)` }}><i style={{ display: "block", fontStyle: "normal", height: "1.3em", lineHeight: "1.3em" }}>{ch.subs[0]}</i><i style={{ display: "block", fontStyle: "normal", height: "1.3em", lineHeight: "1.3em" }}>{ch.subs[1]}</i></span>
-              </span>{" "}
-              · {ch.videos}
+              </span>
+              {ch.videos ? <> · {ch.videos}</> : null}
             </div>
-            <div style={{ fontSize: 22, marginTop: 10, lineHeight: "30px" }}>{ch.about}</div>
+            {ch.about ? <div style={{ fontSize: 22, marginTop: 10, lineHeight: "30px" }}>{ch.about}</div> : null}
           </div>
         </div>
         <div style={{ display: "flex", gap: 14, margin: "26px 0 0 148px" }}>
