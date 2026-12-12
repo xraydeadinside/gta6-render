@@ -1,0 +1,72 @@
+name: fetch
+# Cut source clips in the cloud: one job per source video. Downloads the video stream once (fast, chunked),
+# cuts every range frame-accurately, uploads clip__NAME + a tar of 1 fps contact sheets to the private release.
+on:
+  workflow_dispatch:
+    inputs:
+      assets_tag:
+        description: "Private release that holds ranges.json and receives clip__* files"
+        default: "cops-assets"
+      keys:
+        description: "JSON list of source keys to fetch"
+        default: '["RW"]'
+permissions:
+  contents: read
+env:
+  SRC_REPO: xraydeadinside/gta6-materials
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        key: ${{ fromJSON(inputs.keys) }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core >/dev/null
+          python3 -m pip install -q -U "yt-dlp[default]"
+          yt-dlp --version
+      - name: Ranges
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        run: |
+          gh release download "${{ inputs.assets_tag }}" -R "$SRC_REPO" -p ranges.json
+          node -e 'for (const r of require("./ranges.json")) if (r.key===process.argv[1]) console.log([r.id,r.name,r.from,r.to].join(" "))' "${{ matrix.key }}" > mine.txt
+          cat mine.txt
+      - name: Download source
+        run: |
+          id=$(head -1 mine.txt | cut -d" " -f1)
+          ok=0
+          for try in 1 2 3; do
+            yt-dlp --no-warnings --js-runtimes node -f "bv*[height=1440][fps>=50]/bv*[height=1440]/bv*[height=1080][fps>=50]/bv*[height=1080]/bv*[height=2160]" \
+              -o "src.%(ext)s" "https://www.youtube.com/watch?v=$id" && { ok=1; break; }
+            sleep 20
+          done
+          [ $ok = 1 ]
+          ls -la src.*
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 src.*
+      - name: Cut, sheets, upload
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_TOKEN }}
+        run: |
+          mkdir -p out sheets
+          src=$(ls src.* | head -1)
+          while read id name from to; do
+            dur=$(node -e "console.log(($to-$from).toFixed(3))")
+            ffmpeg -nostdin -v error -y -ss "$from" -i "$src" -t "$dur" -an \
+              -vf "scale='if(gt(ih,1440),-2,iw)':'if(gt(ih,1440),1440,ih)':flags=lanczos" \
+              -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p -movflags +faststart "out/clip__$name"
+            ffmpeg -nostdin -v error -y -i "out/clip__$name" \
+              -vf "fps=1,scale=384:-2,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='%{eif\:t+$from\:d}':x=4:y=4:fontsize=22:fontcolor=yellow:box=1:boxcolor=black@0.6,tile=8x6:padding=3" \
+              -q:v 5 "sheets/${name%.mp4}_%02d.jpg"
+            echo "$name $(ffprobe -v error -show_entries format=duration -of csv=p=0 out/clip__$name)s"
+          done < mine.txt
+          for i in 1 2 3 4 5; do gh release upload "${{ inputs.assets_tag }}" out/clip__* -R "$SRC_REPO" --clobber && break; sleep 20; done
+          tar -cf "sheets_${{ matrix.key }}.tar" sheets
+          gh release upload "${{ inputs.assets_tag }}" "sheets_${{ matrix.key }}.tar" -R "$SRC_REPO" --clobber
