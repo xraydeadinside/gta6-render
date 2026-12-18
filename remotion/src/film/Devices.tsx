@@ -3,6 +3,7 @@ import { AbsoluteFill, Freeze, Img, OffthreadVideo, staticFile, useVideoConfig }
 import { back, clamp01, seeded, tw } from "./ease";
 import { FLUENT } from "./fonts";
 import type { ChatMsg, Device, FilmEdl, Print } from "./types";
+import { Caps, Counter, Rules, TitleCard } from "./Getaway";
 
 // Approved lab pieces only: live chat, 3D comment, iOS notifications (reactions lab), channel card + mini pill (subscribe lab),
 // evidence board (objects lab). Each is a pure function of its local time u = t - start.
@@ -312,6 +313,10 @@ export const DeviceLayer: React.FC<{ edl: FilmEdl; t: number }> = ({ edl, t }) =
         case "subcard": return <SubCard key={i} u={u} ch={edl.channel} />;
         case "subpill": return <SubPill key={i} u={u} ch={edl.channel} />;
         case "board": return <Board key={i} u={u} D={d.dur} d={d} />;
+        case "counter": return <Counter key={i} u={u} D={d.dur} d={d} />;
+        case "rules": return <Rules key={i} u={u} D={d.dur} d={d} />;
+        case "title": return <TitleCard key={i} u={u} d={d} />;
+        case "caps": return <Caps key={i} u={u} D={d.dur} d={d} />;
       }
       return null;
     })}

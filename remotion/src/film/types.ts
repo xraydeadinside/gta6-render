@@ -28,7 +28,12 @@ export type Device =
   | { type: "notif"; start: number; dur: number; items: Notif[] }
   | { type: "subcard"; start: number; dur: number }
   | { type: "subpill"; start: number; dur: number }
-  | { type: "board"; start: number; dur: number; prints: Print[]; visits: { at: number; i: number; s?: number }[]; endPrint: number };
+  | { type: "board"; start: number; dur: number; prints: Print[]; visits: { at: number; i: number; s?: number }[]; endPrint: number }
+  // getaway lab: sticky-note counter, rules board, black title card, hook captions (times inside are local to the device start)
+  | { type: "counter"; start: number; dur: number; tick?: number; kill?: number; enter?: boolean; exit?: boolean }
+  | { type: "rules"; start: number; dur: number; rules: [string, string][]; pinAt?: number[]; focus?: { at: number; i: number }[]; marks?: { at: number; i: number }[] }
+  | { type: "title"; start: number; dur: number; lines: string[][]; size?: number }
+  | { type: "caps"; start: number; dur: number; groups: { at: number; words: string[]; end?: number }[] };
 
 export type Sticker = { name: string; at: number; D: number; x: number; r?: number; from: [number, number, number?, number?]; drift?: [number, number, number]; ein?: number; eout?: number; h?: number };
 
